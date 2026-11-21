@@ -1423,3 +1423,237 @@ void test_circuit_history_view() {
         throw std::runtime_error("CIRCUIT should render common gates and measurement targets");
     }
 }
+
+void test_export_viz_json() {
+    const std::string path = "qsim_export_test.json";
+    QuantumShell shell;
+    std::ostringstream out;
+    std::ostringstream err;
+    std::streambuf* cout_orig = std::cout.rdbuf(out.rdbuf());
+    std::streambuf* cerr_orig = std::cerr.rdbuf(err.rdbuf());
+    shell.handle_command(cli::parse_command("init 2 1"));
+    shell.handle_command(cli::parse_command("h 0"));
+    shell.handle_command(cli::parse_command("h 9"));       // rejected: must not become a step
+    shell.handle_command(cli::parse_command("rx 0 3"));    // integer angle must not be mistaken for a qubit
+    shell.handle_command(cli::parse_command("cx 0 1"));
+    shell.handle_command(cli::parse_command("export " + path));
+    std::cout.rdbuf(cout_orig);
+    std::cerr.rdbuf(cerr_orig);
+
+    std::ifstream in(path);
+    std::stringstream buf;
+    buf << in.rdbuf();
+    in.close();
+    std::remove(path.c_str());
+    const std::string json = buf.str();
+    if (json.find("\"format\":\"qsim-viz\"") == std::string::npos ||
+        json.find("\"name\":\"CX\"") == std::string::npos ||
+        json.find("\"name\":\"RX\"") == std::string::npos) {
+        throw std::runtime_error("EXPORT should write ops for accepted gates");
+    }
+    if (json.find("\"raw\":\"h 9\"") != std::string::npos) {
+        throw std::runtime_error("EXPORT must skip gates rejected for bad qubit indices");
+    }
+    size_t steps = 0;
+    for (size_t p = json.find("\"op\":"); p != std::string::npos; p = json.find("\"op\":", p + 1)) ++steps;
+    if (steps != 4) {
+        throw std::runtime_error("EXPORT should record INIT + 3 gates, got " + std::to_string(steps));
+    }
+}
+
+void test_export_grover_steps() {
+    const std::string path = "qsim_export_grover_test.json";
+    QuantumShell shell;
+    std::ostringstream out;
+    std::streambuf* cout_orig = std::cout.rdbuf(out.rdbuf());
+    shell.handle_command(cli::parse_command("grover 5"));   // 3 qubits, 2 iterations
+    shell.handle_command(cli::parse_command("export " + path));
+    std::cout.rdbuf(cout_orig);
+
+    std::ifstream in(path);
+    std::stringstream buf;
+    buf << in.rdbuf();
+    in.close();
+    std::remove(path.c_str());
+    const std::string json = buf.str();
+    auto count = [&](const std::string& needle) {
+        size_t n = 0;
+        for (size_t p = json.find(needle); p != std::string::npos; p = json.find(needle, p + 1)) ++n;
+        return n;
+    };
+    // init + H^n + 2 iterations * (oracle + diffusion)
+    if (count("\"op\":") != 6) {
+        throw std::runtime_error("GROVER should export 6 steps, got " + std::to_string(count("\"op\":")));
+    }
+    if (count("\"name\":\"GROVER oracle\"") != 2 || count("\"name\":\"GROVER diffusion\"") != 2 || count("\"alg\":true") != 5) {
+        throw std::runtime_error("GROVER export should contain oracle/diffusion algorithm steps");
+    }
+    // After the final diffusion, the target |101> (index 5) should dominate.
+    const size_t last = json.rfind("\"amps\":");
+    const size_t at = json.find("[5,", last);
+    if (at == std::string::npos || at > json.find("\"bloch\"", last)) {
+        throw std::runtime_error("target amplitude should be present in final Grover snapshot");
+    }
+}
+
+void test_export_qpe_steps() {
+    const std::string path = "qsim_export_qpe_test.json";
+    QuantumShell shell;
+    std::ostringstream out;
+    std::streambuf* cout_orig = std::cout.rdbuf(out.rdbuf());
+    shell.handle_command(cli::parse_command("qpe 3 pi/2"));   // 4 qubits, phase 1/4
+    shell.handle_command(cli::parse_command("export " + path));
+    std::cout.rdbuf(cout_orig);
+
+    std::ifstream in(path);
+    std::stringstream buf;
+    buf << in.rdbuf();
+    in.close();
+    std::remove(path.c_str());
+    const std::string json = buf.str();
+    auto count = [&](const std::string& needle) {
+        size_t n = 0;
+        for (size_t p = json.find(needle); p != std::string::npos; p = json.find(needle, p + 1)) ++n;
+        return n;
+    };
+    // init + X + 3 H + 3 CP + inverse QFT block
+    if (count("\"op\":") != 9) {
+        throw std::runtime_error("QPE should export 9 steps, got " + std::to_string(count("\"op\":")));
+    }
+    if (count("\"name\":\"CP\"") != 3 || count("\"name\":\"QPE inverse QFT\"") != 1) {
+        throw std::runtime_error("QPE export should contain 3 CP gates and one inverse QFT block");
+    }
+    // phase 1/4 with m=3 reads out as 010 on qubits 1..3 => basis state 0b0100 | target 1 = index 5.
+    const size_t last = json.rfind("\"amps\":");
+    const size_t at = json.find("[5,", last);
+    if (at == std::string::npos || at > json.find("\"bloch\"", last)) {
+        throw std::runtime_error("QPE final snapshot should peak at the expected readout state");
+    }
+}
+
+void test_export_shor_steps() {
+    const std::string path = "qsim_export_shor_test.json";
+    setenv("QSIM_SHOR_FORCE_A", "7", 1);
+    QuantumShell shell;
+    std::ostringstream out;
+    std::streambuf* cout_orig = std::cout.rdbuf(out.rdbuf());
+    shell.handle_command(cli::parse_command("shor 15"));   // n_t=4, n_c=8: 12 qubits
+    shell.handle_command(cli::parse_command("export " + path));
+    std::cout.rdbuf(cout_orig);
+    unsetenv("QSIM_SHOR_FORCE_A");
+
+    std::ifstream in(path);
+    std::stringstream buf;
+    buf << in.rdbuf();
+    in.close();
+    std::remove(path.c_str());
+    const std::string json = buf.str();
+    auto count = [&](const std::string& needle) {
+        size_t n = 0;
+        for (size_t p = json.find(needle); p != std::string::npos; p = json.find(needle, p + 1)) ++n;
+        return n;
+    };
+    // Last attempt only: init + X + QFT + 8 controlled-U + iQFT + 8 MEASURE.
+    if (count("\"op\":") != 20) {
+        throw std::runtime_error("SHOR should export 20 steps, got " + std::to_string(count("\"op\":")));
+    }
+    if (count("\"alg\":true") != 10 || count("Shor controlled-U") < 8 || count("\"name\":\"MEASURE\"") != 8) {
+        throw std::runtime_error("SHOR export should contain QFT, 8 controlled-U blocks, iQFT and 8 measurements");
+    }
+    if (json.find("\"num_cbits\":8") == std::string::npos) {
+        throw std::runtime_error("SHOR export should report 8 classical bits");
+    }
+}
+
+void test_export_qcount_steps() {
+    const std::string path = "qsim_export_qcount_test.json";
+    QuantumShell shell;
+    std::ostringstream out;
+    std::streambuf* cout_orig = std::cout.rdbuf(out.rdbuf());
+    shell.handle_command(cli::parse_command("qcount 3 1 6"));   // n=3 => 4 probes (k=0..3)
+    shell.handle_command(cli::parse_command("export " + path));
+    std::cout.rdbuf(cout_orig);
+
+    std::ifstream in(path);
+    std::stringstream buf;
+    buf << in.rdbuf();
+    in.close();
+    std::remove(path.c_str());
+    const std::string json = buf.str();
+    auto count = [&](const std::string& needle) {
+        size_t n = 0;
+        for (size_t p = json.find(needle); p != std::string::npos; p = json.find(needle, p + 1)) ++n;
+        return n;
+    };
+    // init + one step per probe k = 0..3
+    if (count("\"op\":") != 5) {
+        throw std::runtime_error("QCOUNT should export 5 steps, got " + std::to_string(count("\"op\":")));
+    }
+    if (count("\"name\":\"QCOUNT G^") != 4 || count("P(marked)") != 4) {
+        throw std::runtime_error("QCOUNT export should contain one block per probe with its success probability");
+    }
+}
+
+void test_export_remaining_algorithm_steps() {
+    struct Case {
+        const char* command;
+        size_t steps;            // exact number of exported steps
+        const char* must_contain;
+    };
+    // Counts are deterministic: init + gates/blocks + measurements.
+    const Case cases[] = {
+        {"deutsch_jozsa 3 balanced_xor0", 13, "\"name\":\"DJ oracle\""},
+        {"bv 4 11", 18, "\"name\":\"CX\""},
+        {"qec run 1 2", 15, "\"name\":\"MEASURE\""},
+        {"qrng 4", 9, "\"name\":\"H\""},
+        {"vqa qaoa 3 1 0 10 0.25 -2 0 2 0 1 0 2 0 -3", 8, "QAOA cost layer"},
+        {"vqe run 1 1 10 0.3 0 1 1.0 1 Z 0", 2, "\"name\":\"RY\""},
+        {"latin demo 1", 16, "Latin oracle"},
+        {"qubo grover 3 0 1 1 0 0 0 1 0 0 0 1", 4, "GROVER oracle"},
+    };
+    const std::string path = "qsim_export_remaining_test.json";
+    for (const Case& c : cases) {
+        QuantumShell shell;
+        std::ostringstream out;
+        std::ostringstream err;
+        std::streambuf* cout_orig = std::cout.rdbuf(out.rdbuf());
+        std::streambuf* cerr_orig = std::cerr.rdbuf(err.rdbuf());
+        shell.handle_command(cli::parse_command(c.command));
+        shell.handle_command(cli::parse_command(std::string("export ") + path));
+        std::cout.rdbuf(cout_orig);
+        std::cerr.rdbuf(cerr_orig);
+
+        std::ifstream in(path);
+        std::stringstream buf;
+        buf << in.rdbuf();
+        in.close();
+        std::remove(path.c_str());
+        const std::string json = buf.str();
+        size_t steps = 0;
+        for (size_t p = json.find("\"op\":"); p != std::string::npos; p = json.find("\"op\":", p + 1)) ++steps;
+        if (steps != c.steps) {
+            throw std::runtime_error(std::string(c.command) + ": expected " + std::to_string(c.steps) +
+                                     " steps, got " + std::to_string(steps));
+        }
+        if (json.find(c.must_contain) == std::string::npos) {
+            throw std::runtime_error(std::string(c.command) + ": export should contain " + c.must_contain);
+        }
+    }
+
+    // Classical-only algorithms have no circuit, so there is nothing to export.
+    for (const char* command : {"simon 4 10 8", "anneal demo", "tsp demo"}) {
+        QuantumShell shell;
+        std::ostringstream out;
+        std::ostringstream err;
+        std::streambuf* cout_orig = std::cout.rdbuf(out.rdbuf());
+        std::streambuf* cerr_orig = std::cerr.rdbuf(err.rdbuf());
+        shell.handle_command(cli::parse_command(command));
+        shell.handle_command(cli::parse_command(std::string("export ") + path));
+        std::cout.rdbuf(cout_orig);
+        std::cerr.rdbuf(cerr_orig);
+        std::remove(path.c_str());
+        if (err.str().find("nothing to export") == std::string::npos) {
+            throw std::runtime_error(std::string(command) + ": classical algorithm should not export steps");
+        }
+    }
+}

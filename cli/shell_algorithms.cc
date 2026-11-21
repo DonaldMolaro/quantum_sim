@@ -18,6 +18,7 @@
 #include "demos/vqa_demo.hh"
 #include "demos/vqe_demo.hh"
 #include "cli/shell_detail.hh"
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -69,6 +70,14 @@ bool QuantumShell::handle_algorithm_commands(const std::vector<std::string>& tok
   if (it == kCommandMap.end()) {
     return false;
   }
+
+  // Every algorithm command can feed the viewer's EXPORT recording; algorithms that
+  // are purely classical here (SIMON, ANNEAL, TSP, QUBO EXACT) simply report nothing.
+  begin_algorithm_recording();
+  struct RecordingScope {
+    QuantumShell* shell;
+    ~RecordingScope() { shell->end_algorithm_recording(); }
+  } recording_scope{this};
 
   switch (it->second) {
   case AlgorithmCommand::DeutschJozsa: {
