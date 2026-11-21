@@ -33,6 +33,18 @@ TEST_EXTRA_OBJECTS = cli/commands.o cli/help_catalog.o cli/shell.o cli/shell_set
 # Default target: builds the executable
 all: $(TARGETS)
 
+# Offline lesson player: C++ generates snapshots; the browser renders them.
+.PHONY: visualizations test-visualizations
+qsim_visualize: tools/export_visual_lessons.cc $(LIB_NAME)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) tools/export_visual_lessons.cc $(LIB_NAME) -o $@
+
+visualizations: qsim_visualize
+	./qsim_visualize viewer/lessons.js
+
+test-visualizations: qsim_visualize
+	python3 tests/check_visual_lessons.py ./qsim_visualize
+	node tests/check_player.cjs
+
 # Rule to link the object files into the final executable
 
 $(LIB_NAME): $(LIB_OBJECTS)
@@ -53,6 +65,7 @@ all_tests : tests/all_tests.o $(TEST_OBJECTS) $(LIB_NAME) $(DEMO_OBJECTS) $(TEST
 
 # Cleanup target
 clean:
+	rm -f qsim_visualize
 	rm -f $(LIB_OBJECTS) $(DEMO_OBJECTS) $(DRIVER_OBJECTS) $(DEPS) $(TARGETS) $(LIB_NAME) tests/all_tests.o all_tests unit_tests grover_test grover_bench tests/unit_tests.o tests/grover_test.o tests/grover_bench.o tests/unit_algorithms_and_cli.o tests/unit_cli_and_shor.o tests/unit_qft_modexp.o tests/unit_new_features.o
 	rm -f *.o *.d
 	find . -name "*.gcda" -delete

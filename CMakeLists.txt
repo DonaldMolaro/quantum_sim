@@ -104,10 +104,27 @@ target_link_libraries(quantum_sim_cli PUBLIC quantum_sim_static quantum_sim_demo
 add_executable(quantum_sim cli/main.cc)
 target_link_libraries(quantum_sim PRIVATE quantum_sim_cli quantum_sim_demos quantum_sim_static)
 
+add_executable(qsim_visualize tools/export_visual_lessons.cc)
+target_link_libraries(qsim_visualize PRIVATE quantum_sim_static)
+add_custom_target(visualizations
+  COMMAND $<TARGET_FILE:qsim_visualize> ${CMAKE_SOURCE_DIR}/viewer/lessons.js
+  DEPENDS qsim_visualize
+  COMMENT "Generating offline circuit-player snapshots")
+
 add_executable(all_tests tests/all_tests.cc ${TEST_SOURCES})
 target_link_libraries(all_tests PRIVATE quantum_sim_cli quantum_sim_demos quantum_sim_static)
 
 enable_testing()
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME test-visualizations
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/check_visual_lessons.py $<TARGET_FILE:qsim_visualize>)
+endif()
+find_program(QSIM_NODE_EXECUTABLE node)
+if(QSIM_NODE_EXECUTABLE)
+  add_test(NAME test-visualization-player
+    COMMAND ${QSIM_NODE_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/check_player.cjs)
+endif()
 add_test(NAME test-fast COMMAND all_tests)
 set_tests_properties(test-fast PROPERTIES ENVIRONMENT "QSIM_TEST_VERBOSE=1")
 

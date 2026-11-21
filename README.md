@@ -11,6 +11,13 @@ Much of the code was created by NotebookLM, with subsequent additions and refact
 
 - [WHITE_PAPER.md](WHITE_PAPER.md): system overview, usage guide, and self-training path through the course and examples
 
+## Interactive Circuit Player
+
+Open [viewer/index.html](viewer/index.html) in a browser to step through
+superposition, interference, and Bell-state experiments. Probability bars,
+phase arrows, and Bloch spheres follow snapshots from the C++ simulator.
+Works offline. See [viewer/README.md](viewer/README.md) to regenerate the data.
+
 ## Build (CMake)
 
 ```bash

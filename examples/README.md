@@ -7,6 +7,9 @@ protocols and algorithms supported by the simulator.
 
 **New to quantum computing?** Start with the course:
 
+- [Interactive circuit player](../viewer/index.html): step through superposition,
+  interference, and Bell states with probability, phase, and Bloch-sphere views.
+
 - `../WHITE_PAPER.md`: project-level white paper covering the simulator, CLI, training workflow, and learning strategy
 - `course.md`: **Quantum Computing for the Classical Engineer** — a complete
   14-module self-study course, starting from scratch and covering every algorithm
