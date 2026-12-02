@@ -16,6 +16,14 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
+# `make test` leaves --coverage objects behind; linking them into the plain
+# quantum_sim binary fails with undefined __gcov_* symbols. Start clean if any
+# coverage data is present.
+if [ -n "$(find . -name '*.gcno' -not -path './.git/*' -print -quit)" ]; then
+  echo "Coverage objects found; cleaning before build..."
+  make clean >/dev/null
+fi
+
 # Always run make: it is a no-op when up to date, and it rebuilds a stale binary
 # (an old ./quantum_sim would silently produce fewer visualizations).
 echo "Building quantum_sim..."
