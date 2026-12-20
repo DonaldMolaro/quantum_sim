@@ -315,7 +315,7 @@ void QuantumShell::handle_command(const std::vector<std::string>& tokens)
   if (tokens.empty()) return;
   const std::string cmd = cli::upper_copy(tokens[0]);
   // Record non-meta commands to history (skip SAVE/LOAD themselves).
-  if (!loading_from_file_ && cmd != "SAVE" && cmd != "LOAD" && cmd != "EXPORT" && cmd != "HELP" && cmd != "QUIT") {
+  if (!loading_from_file_ && cmd != "SAVE" && cmd != "LOAD" && cmd != "EXPORT" && cmd != "STATEJSON" && cmd != "HELP" && cmd != "QUIT") {
     // Reconstruct the raw token string for history.
     std::string raw;
     for (size_t i = 0; i < tokens.size(); ++i) {
@@ -407,7 +407,7 @@ void QuantumShell::print_help_summary()
   std::cout << "\nCommon tasks:\n";
   std::cout << "  Gates      : H X Y Z S T RX RY RZ CX CZ SWAP CCX\n";
   std::cout << "  Algorithms : GROVER BV DEUTSCH_JOZSA SIMON SHOR QPE QCOUNT VQA VQE ANNEAL\n";
-  std::cout << "  Utilities  : CHECK EXPECT BLOCH ENTROPY SHOTS CIRCUIT EXPORT LOAD SAVE SEED VERBOSE TUTOR\n";
+  std::cout << "  Utilities  : CHECK EXPECT BLOCH ENTROPY SHOTS CIRCUIT EXPORT STATEJSON LOAD SAVE SEED VERBOSE TUTOR\n";
   std::cout << "\nHelp topics:\n";
   std::cout << "  HELP TOPICS      list help sections\n";
   std::cout << "  HELP GATES       gate reference\n";

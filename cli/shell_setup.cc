@@ -256,6 +256,14 @@ bool QuantumShell::handle_setup_commands(const std::vector<std::string>& tokens,
     return true;
   }
 
+  if (cmd == "STATEJSON") {
+    // Machine-readable state for tools (e.g. the MCP server): one line of JSON,
+    // same shape as a viewer snapshot (top amplitudes, Bloch vectors, cbits).
+    if (!shell_detail::require_initialized_state(state)) return true;
+    std::cout << viz::snapshot_to_json(*state) << "\n";
+    return true;
+  }
+
   if (cmd == "LOAD") {
     if (tokens.size() < 2) {
       std::cerr << "Error: LOAD requires a filename.\n";

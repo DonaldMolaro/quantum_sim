@@ -31,3 +31,7 @@ benchmarks/*.csv
 # Editor backups
 *~
 qsim_visualize
+
+# Python (MCP server)
+.venv/
+__pycache__/

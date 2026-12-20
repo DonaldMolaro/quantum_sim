@@ -1,0 +1,16 @@
+# Only sources go into the image; build outputs are rebuilt inside it.
+.git
+.venv
+.claude
+build
+build-*
+**/*.o
+**/*.d
+**/*.a
+**/*.gcda
+**/*.gcno
+**/__pycache__
+quantum_sim
+all_tests
+qsim_visualize
+viewer/exports

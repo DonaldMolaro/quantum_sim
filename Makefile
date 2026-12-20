@@ -45,6 +45,19 @@ test-visualizations: qsim_visualize
 	python3 tests/check_visual_lessons.py ./qsim_visualize
 	node tests/check_player.cjs
 
+# MCP server (mcp_server/): the official Python SDK lives in a local virtualenv.
+.PHONY: mcp-venv test-mcp
+# (.venv/bin/python is a symlink to the system interpreter, so a stamp file records the install.)
+.venv/.installed: mcp_server/requirements.txt
+	python3 -m venv .venv
+	.venv/bin/pip install -q -r mcp_server/requirements.txt
+	touch $@
+
+mcp-venv: .venv/.installed
+
+test-mcp: quantum_sim .venv/.installed
+	.venv/bin/python -m unittest mcp_server/test_server.py
+
 # Rule to link the object files into the final executable
 
 $(LIB_NAME): $(LIB_OBJECTS)
