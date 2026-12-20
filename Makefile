@@ -65,7 +65,7 @@ all_tests : tests/all_tests.o $(TEST_OBJECTS) $(LIB_NAME) $(DEMO_OBJECTS) $(TEST
 
 # Cleanup target
 clean:
-	rm -f qsim_visualize
+	rm -f qsim_visualize $(FLAVOR_STAMP)
 	rm -f $(LIB_OBJECTS) $(DEMO_OBJECTS) $(DRIVER_OBJECTS) $(DEPS) $(TARGETS) $(LIB_NAME) tests/all_tests.o all_tests unit_tests grover_test grover_bench tests/unit_tests.o tests/grover_test.o tests/grover_bench.o tests/unit_algorithms_and_cli.o tests/unit_cli_and_shor.o tests/unit_qft_modexp.o tests/unit_new_features.o
 	rm -f *.o *.d
 	find . -name "*.gcda" -delete
@@ -79,7 +79,21 @@ clean:
 ifeq ($(COVERAGE),1)
 CXXFLAGS += -O0 -g --coverage
 LDFLAGS += --coverage
+BUILD_FLAVOR = coverage
+else
+BUILD_FLAVOR = plain
 endif
+
+# Objects built with --coverage cannot be linked into a plain binary (undefined
+# __gcov_* symbols), and vice versa. Record the flavor the objects were built
+# with; when it changes, everything that depends on the stamp is rebuilt.
+FLAVOR_STAMP = .build-flavor
+.PHONY: FORCE
+$(FLAVOR_STAMP): FORCE
+	@echo $(BUILD_FLAVOR) | cmp -s - $@ || echo $(BUILD_FLAVOR) > $@
+
+$(LIB_OBJECTS) $(DEMO_OBJECTS) $(DRIVER_OBJECTS) $(TEST_OBJECTS) tests/all_tests.o: $(FLAVOR_STAMP)
+quantum_sim all_tests qsim_visualize: $(FLAVOR_STAMP)
 
 test:
 	$(MAKE) clean

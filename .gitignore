@@ -11,6 +11,7 @@ libquantum_sim.a
 # Coverage artifacts
 *.gcda
 *.gcno
+.build-flavor
 *.gcov
 
 # CMake artifacts
@@ -29,3 +30,4 @@ benchmarks/*.csv
 
 # Editor backups
 *~
+qsim_visualize
