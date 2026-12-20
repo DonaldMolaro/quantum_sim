@@ -1684,3 +1684,39 @@ void test_seed_makes_measurements_reproducible() {
         throw std::runtime_error("different SEED values should give different QRNG outcomes");
     }
 }
+
+void test_statejson_command() {
+    QuantumShell shell;
+    std::ostringstream out;
+    std::streambuf* cout_orig = std::cout.rdbuf(out.rdbuf());
+    std::streambuf* cerr_orig = std::cerr.rdbuf(out.rdbuf());
+    shell.handle_command(cli::parse_command("STATEJSON"));
+    const std::string before = out.str();
+    out.str("");
+    shell.handle_command(cli::parse_command("INIT 2 1"));
+    shell.handle_command(cli::parse_command("X 1"));
+    out.str("");
+    shell.handle_command(cli::parse_command("statejson"));
+    std::cout.rdbuf(cout_orig);
+    std::cerr.rdbuf(cerr_orig);
+
+    if (before.find("Error: State must be initialized") == std::string::npos) {
+        throw std::runtime_error("STATEJSON without INIT should report an error");
+    }
+    const std::string json = out.str();
+    if (json.rfind("{\"n\":2,\"total\":1,", 0) != 0 || json.find("\"amps\":[[2,1,0]]") == std::string::npos ||
+        json.find("\"cbits\":[0]") == std::string::npos || json.back() != '\n') {
+        throw std::runtime_error("STATEJSON should print one JSON line for |10>, got: " + json);
+    }
+    const char* fname = "/tmp/QsimStateJsonHistory.qsim";
+    cout_orig = std::cout.rdbuf(out.rdbuf());
+    shell.handle_command(cli::parse_command(std::string("SAVE ") + fname));
+    std::cout.rdbuf(cout_orig);
+    std::ifstream saved(fname);
+    std::stringstream history;
+    history << saved.rdbuf();
+    std::remove(fname);
+    if (history.str() != "INIT 2 1\nX 1\n") {
+        throw std::runtime_error("STATEJSON should not be recorded in the circuit history, got: " + history.str());
+    }
+}

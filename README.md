@@ -90,6 +90,21 @@ plus `viewer/exports/index.html` linking them all (needs `python3`; the output f
 The tutorial pages are a best-effort replay titled by the section heading each code block sits under.
 A fixed `--seed` (default 7) keeps measurement outcomes reproducible.
 
+## MCP Server
+
+`mcp_server/` exposes the simulator to AI agents (Claude Code, Claude Desktop, IDE agents) as a
+[Model Context Protocol](https://modelcontextprotocol.io) server with four tools: `run_commands`
+(final state and per-command output), `sample` (measurement histogram over many shots),
+`visualize` (a step-by-step viewer page) and `help`. Quick start:
+
+```bash
+make quantum_sim mcp-venv
+claude mcp add quantum-sim -- "$PWD/.venv/bin/python" "$PWD/mcp_server/server.py"
+```
+
+Or run it in Docker with `docker build -t quantum-sim-mcp .`. See `mcp_server/README.md` for
+configuration, limits and `make test-mcp`.
+
 ## Benchmark CSV
 
 Generate Grover benchmark output in CSV format:
@@ -104,6 +119,7 @@ Default output: `benchmarks/grover_bench.csv`.
 
 - `state.hh`, `state.cc`: core quantum state and gates
 - `display.cc`: state visualization
+- `mcp_server/`: MCP server wrapping the CLI for AI agents (`Dockerfile` at the root)
 - `viewer/`: browser viewer for `EXPORT` files; `cli/viz_export.*` writes the JSON
 - `math/`: bit operations and modular arithmetic helpers
 - `algorithms/`: core Grover/Shor routines (no demo output)
