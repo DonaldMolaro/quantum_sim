@@ -1657,3 +1657,30 @@ void test_export_remaining_algorithm_steps() {
         }
     }
 }
+
+namespace {
+std::string run_seeded_qrng(const char* seed_cmd) {
+    QuantumShell shell;
+    std::ostringstream out;
+    std::streambuf* cout_orig = std::cout.rdbuf(out.rdbuf());
+    shell.handle_command(cli::parse_command(seed_cmd));
+    shell.handle_command(cli::parse_command("QRNG 16 4"));
+    std::cout.rdbuf(cout_orig);
+    std::string s = out.str();
+    return s.substr(s.find("QRNG["));
+}
+} // namespace
+
+void test_seed_makes_measurements_reproducible() {
+    // SEED must also seed the measurement RNG, not just std::rand, so that a
+    // replayed session (e.g. scripts/render_examples.py) gets the same outcomes.
+    const std::string a = run_seeded_qrng("SEED 99");
+    const std::string b = run_seeded_qrng("SEED 99");
+    if (a != b) {
+        throw std::runtime_error("SEED should make QRNG/measurement outcomes reproducible:\n" + a + "vs\n" + b);
+    }
+    const std::string c = run_seeded_qrng("SEED 100");
+    if (a == c) {
+        throw std::runtime_error("different SEED values should give different QRNG outcomes");
+    }
+}

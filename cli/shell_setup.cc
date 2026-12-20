@@ -115,6 +115,7 @@ bool QuantumShell::handle_setup_commands(const std::vector<std::string>& tokens,
       return true;
     }
     std::srand(static_cast<unsigned int>(seed));
+    State::seed_rng(static_cast<unsigned int>(seed));  // measurements, noise, QRNG
     std::string seed_s = std::to_string(seed);
     setenv("QSIM_RNG_SEED", seed_s.c_str(), 1);
     std::cout << "Random seed set to " << seed << ".\n";
