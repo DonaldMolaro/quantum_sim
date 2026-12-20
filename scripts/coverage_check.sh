@@ -45,7 +45,7 @@ for f in $gcov_files; do
     "$root"/*)
       if [ -f "$resolved" ]; then
         case "$resolved" in
-          */tests/*|*/cli/*|*/scripts/*|*/dist/*)
+          */tests/*|*/cli/*|*/scripts/*|*/tools/*|*/dist/*)
             ;;
           */all_tests.cc|*/main.cc)
             ;;
